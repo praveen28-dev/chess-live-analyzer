@@ -27,6 +27,7 @@ import chess
 import chess.engine
 import chess.svg
 from flask import Flask, Response, request, jsonify
+import base64
 from rich.console import Console
 from rich.panel import Panel
 from rich.table import Table
@@ -59,7 +60,7 @@ CURRENT_SVG = (
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 80">'
     '<rect width="480" height="80" fill="#1e1e1e"/>'
     '<text x="240" y="48" fill="#aaa" font-family="Arial" font-size="18"'
-    ' text-anchor="middle">👻 Waiting — right-click board → Copy FEN</text>'
+    ' text-anchor="middle">👻 Waiting for FEN webhook data...</text>'
     '</svg>'
 )
 
@@ -96,11 +97,10 @@ def _index():
             }
         </style>
         <script>
-            setInterval(() => {
-                const img = document.getElementById('board');
-                const ts  = new Date().getTime();
-                img.src = '/board.svg?' + ts;
-            }, 200); // 5 FPS — near-instant board update after engine returns
+            const evtSource = new EventSource("/stream");
+            evtSource.onmessage = function(event) {
+                document.getElementById('board').src = "data:image/svg+xml;base64," + event.data;
+            };
         </script>
     </head>
     <body>
@@ -113,6 +113,18 @@ def _index():
 @_flask_app.route('/board.svg')
 def _board_svg():
     return Response(CURRENT_SVG, mimetype='image/svg+xml')
+
+@_flask_app.route('/stream')
+def _stream():
+    def event_stream():
+        last_svg = ""
+        while True:
+            if CURRENT_SVG != last_svg:
+                last_svg = CURRENT_SVG
+                encoded_svg = base64.b64encode(last_svg.encode('utf-8')).decode('utf-8')
+                yield f"data: {encoded_svg}\n\n"
+            time.sleep(0.1)
+    return Response(event_stream(), mimetype="text/event-stream")
 
 # ── Webhook: receives FEN pushed by the Violentmonkey browser script ──
 INCOMING_FEN = ""
