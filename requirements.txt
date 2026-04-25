@@ -1,0 +1,7 @@
+﻿# Chess.com Live Position Analyzer
+# Event-driven microservice: Stockfish + Flask + Violentmonkey
+
+python-chess>=1.10.0
+flask>=3.0.0
+requests>=2.31.0
+rich>=13.0.0
